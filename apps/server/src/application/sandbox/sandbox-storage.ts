@@ -8,6 +8,7 @@ import { join } from 'node:path'
 const INSTALL_ARTIFACT_DIRECTORY_NAMES = ['node_modules', '.npm-cache'] as const
 
 export interface StaleSandboxRunSweepResult {
+  protectedRunCount: number
   reclaimedBytes: number
   removedRunCount: number
   scannedRunCount: number
@@ -113,10 +114,15 @@ export const sweepStaleSandboxRuns = async (input: {
   dryRun?: boolean
   nowMs: number
   onRemoved?: (removed: { bytes: number; runRef: string }) => void
+  // Run ids that must survive regardless of age. Age alone cannot tell whether
+  // a run still matters: a write-back can stay approved-but-unapplied for days,
+  // and committing it reads its source straight out of the sandbox directory.
+  protectedRunIds?: ReadonlySet<string>
   retentionMs: number
   workspacesRootRef: string
 }): Promise<StaleSandboxRunSweepResult> => {
   const result: StaleSandboxRunSweepResult = {
+    protectedRunCount: 0,
     reclaimedBytes: 0,
     removedRunCount: 0,
     scannedRunCount: 0,
@@ -140,6 +146,11 @@ export const sweepStaleSandboxRuns = async (input: {
       }
 
       result.scannedRunCount += 1
+
+      if (input.protectedRunIds?.has(runEntry.name)) {
+        result.protectedRunCount += 1
+        continue
+      }
 
       if (input.nowMs - lastTouchedMs < input.retentionMs) {
         continue

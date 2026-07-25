@@ -92,6 +92,12 @@ export interface ClaimSandboxExecutionInput {
  * `test/architecture-guardrails.test.ts`.
  */
 export interface SandboxExecutionRepository {
+  /**
+   * Run ids whose sandbox directories must survive on-disk retention sweeps:
+   * executions that have not finished yet, and completed executions whose
+   * write-backs are still waiting to be applied from their staged source.
+   */
+  listRunIdsWithRetainedSandboxWorkGlobal: () => Result<RunId[], DomainError>
   claimQueued: (
     scope: TenantScope,
     input: ClaimSandboxExecutionInput,

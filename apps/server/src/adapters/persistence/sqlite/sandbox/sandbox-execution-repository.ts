@@ -1,6 +1,6 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray, or } from 'drizzle-orm'
 
-import { sandboxExecutions } from '../../../../db/schema'
+import { sandboxExecutions, sandboxWritebackOperations } from '../../../../db/schema'
 import type {
   ClaimSandboxExecutionInput,
   CreateSandboxExecutionInput,
@@ -246,6 +246,34 @@ export const createSandboxExecutionRepository = (
 
         return err({
           message: `failed to list queued sandbox executions: ${message}`,
+          type: 'conflict',
+        })
+      }
+    },
+    listRunIdsWithRetainedSandboxWorkGlobal: (): Result<RunId[], DomainError> => {
+      try {
+        const rows = db
+          .select({ runId: sandboxExecutions.runId })
+          .from(sandboxExecutions)
+          .leftJoin(
+            sandboxWritebackOperations,
+            eq(sandboxWritebackOperations.sandboxExecutionId, sandboxExecutions.id),
+          )
+          .where(
+            or(
+              inArray(sandboxExecutions.status, ['queued', 'running']),
+              inArray(sandboxWritebackOperations.status, ['pending', 'approved']),
+            ),
+          )
+          .all()
+
+        return ok([...new Set(rows.map((row) => row.runId))].map(asRunId))
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown retained sandbox work list failure'
+
+        return err({
+          message: `failed to list run ids with retained sandbox work: ${message}`,
           type: 'conflict',
         })
       }

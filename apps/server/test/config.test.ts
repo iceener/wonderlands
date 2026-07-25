@@ -230,3 +230,13 @@ test('loadConfig rejects API base paths that shadow root-owned routes', () => {
     /API_BASE_PATH must not shadow root-owned routes: \/status, \/_auth/,
   )
 })
+
+test('loadConfig accepts a zero sandbox run retention to disable sweeping', () => {
+  assert.equal(loadConfig({}).sandbox.runRetentionDays, 7)
+  assert.equal(loadConfig({ SANDBOX_RUN_RETENTION_DAYS: '0' }).sandbox.runRetentionDays, 0)
+  assert.equal(loadConfig({ SANDBOX_RUN_RETENTION_DAYS: '30' }).sandbox.runRetentionDays, 30)
+  assert.throws(
+    () => loadConfig({ SANDBOX_RUN_RETENTION_DAYS: '-1' }),
+    /SANDBOX_RUN_RETENTION_DAYS must be a non-negative integer/,
+  )
+})

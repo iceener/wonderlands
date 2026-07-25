@@ -154,6 +154,35 @@ describe('sweepStaleSandboxRuns', () => {
     expect(await exists(runRef)).toBe(true)
   })
 
+  test('keeps a protected run even when it is far past retention', async () => {
+    const workspacesRootRef = await createWorkspacesRoot()
+    const nowMs = Date.now()
+    const protectedRunRef = await createRun({
+      ageMs: 90 * DAY_MS,
+      nowMs,
+      runId: 'run_uncommitted_writeback',
+      workspacesRootRef,
+    })
+    const staleRunRef = await createRun({
+      ageMs: 90 * DAY_MS,
+      nowMs,
+      runId: 'run_stale',
+      workspacesRootRef,
+    })
+
+    const swept = await sweepStaleSandboxRuns({
+      nowMs,
+      protectedRunIds: new Set(['run_uncommitted_writeback']),
+      retentionMs: 7 * DAY_MS,
+      workspacesRootRef,
+    })
+
+    expect(swept.protectedRunCount).toBe(1)
+    expect(swept.removedRunCount).toBe(1)
+    expect(await exists(protectedRunRef)).toBe(true)
+    expect(await exists(staleRunRef)).toBe(false)
+  })
+
   test('does nothing when retention is disabled', async () => {
     const workspacesRootRef = await createWorkspacesRoot()
     const nowMs = Date.now()

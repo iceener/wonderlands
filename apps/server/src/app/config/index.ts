@@ -522,7 +522,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
   const sandboxProvider = sandboxProviderSchema.parse(raw.SANDBOX_PROVIDER ?? 'local_dev')
   const sandboxLoBinary = parseOptionalString(raw.SANDBOX_LO_BINARY)
   const sandboxLoBootstrapEntry = parseOptionalString(raw.SANDBOX_LO_BOOTSTRAP_ENTRY)
-  const sandboxRunRetentionDays = parseInteger(
+  // Zero is meaningful here: it keeps sandbox run directories forever.
+  const sandboxRunRetentionDays = parseNonNegativeInteger(
     raw.SANDBOX_RUN_RETENTION_DAYS,
     7,
     'SANDBOX_RUN_RETENTION_DAYS',

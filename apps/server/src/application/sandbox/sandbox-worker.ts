@@ -89,14 +89,28 @@ export const createSandboxWorker = (input: {
     const startedAtMs = Date.now()
     lastStaleRunSweepMs = startedAtMs
 
+    // Without this list the sweep would delete the staged source of a
+    // write-back that is approved but not yet committed, which cannot be
+    // recovered. Skip the sweep entirely rather than guess when it fails.
+    const retainedRunIds = executionRepository.listRunIdsWithRetainedSandboxWorkGlobal()
+
+    if (!retainedRunIds.ok) {
+      logger.warn('Skipping stale sandbox run sweep because retained runs could not be resolved', {
+        message: retainedRunIds.error.message,
+      })
+      return
+    }
+
     const swept = await sweepStaleSandboxRuns({
       nowMs: startedAtMs,
+      protectedRunIds: new Set<string>(retainedRunIds.value),
       retentionMs: runRetentionMs,
       workspacesRootRef,
     })
 
     if (swept.removedRunCount > 0) {
       logger.info('Removed stale sandbox run directories', {
+        protectedRunCount: swept.protectedRunCount,
         reclaimedBytes: swept.reclaimedBytes,
         removedRunCount: swept.removedRunCount,
         retentionDays: input.config.sandbox.runRetentionDays,

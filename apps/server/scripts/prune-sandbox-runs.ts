@@ -1,7 +1,9 @@
 import { loadConfig } from '../src/app/config'
 import { loadEnvFileIntoProcess } from '../src/app/load-env'
+import { createSandboxExecutionRepository } from '../src/application/persistence/repositories'
 import { sweepStaleSandboxRuns } from '../src/application/sandbox/sandbox-storage'
 import { toWorkspaceBaseRoot } from '../src/application/workspaces/workspace-service'
+import { createDatabaseClient } from '../src/db/client'
 
 const parseDaysArgument = (fallbackDays: number): number => {
   const flag = process.argv.find((value) => value.startsWith('--days='))
@@ -33,8 +35,19 @@ if (days === 0) {
   process.exit(0)
 }
 
+const retainedRunIds = createSandboxExecutionRepository(
+  createDatabaseClient(config),
+).listRunIdsWithRetainedSandboxWorkGlobal()
+
+if (!retainedRunIds.ok) {
+  throw new Error(retainedRunIds.error.message)
+}
+
 console.info(
   `${dryRun ? 'Listing' : 'Pruning'} sandbox runs older than ${days} day(s) under ${workspacesRootRef}...`,
+)
+console.info(
+  `Protecting ${retainedRunIds.value.length} run(s) with unfinished executions or uncommitted write-backs.`,
 )
 
 const swept = await sweepStaleSandboxRuns({
@@ -43,10 +56,11 @@ const swept = await sweepStaleSandboxRuns({
   onRemoved: ({ bytes, runRef }) => {
     console.info(`  ${dryRun ? 'would remove' : 'removed'} ${runRef} (${toMegabytes(bytes)})`)
   },
+  protectedRunIds: new Set<string>(retainedRunIds.value),
   retentionMs: days * 24 * 60 * 60 * 1000,
   workspacesRootRef,
 })
 
 console.info(
-  `Scanned ${swept.scannedRunCount} run(s); ${dryRun ? 'would reclaim' : 'reclaimed'} ${toMegabytes(swept.reclaimedBytes)} from ${swept.removedRunCount} stale run(s).`,
+  `Scanned ${swept.scannedRunCount} run(s); skipped ${swept.protectedRunCount} protected run(s); ${dryRun ? 'would reclaim' : 'reclaimed'} ${toMegabytes(swept.reclaimedBytes)} from ${swept.removedRunCount} stale run(s).`,
 )
