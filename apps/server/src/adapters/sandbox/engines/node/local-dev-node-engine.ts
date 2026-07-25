@@ -518,7 +518,7 @@ export const createLocalDevNodeEngine = (input: { logger: AppLogger }): LocalDev
       }
     }
 
-    const npmCacheDir = join(execution.workRootRef, '.npm-cache')
+    const npmCacheDir = execution.packageCacheRef
     await mkdir(npmCacheDir, { recursive: true })
     await ensurePackageManifest(cwdHostPath, execution.executionId)
 

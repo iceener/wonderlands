@@ -21,15 +21,20 @@ import { createPollingWorker } from '../polling-worker'
 import { toToolContext } from '../runtime/execution/run-tool-execution'
 import { resolveExecutionScopeForSession } from '../runtime/run-execution-scope'
 import { resolveRunWait } from '../runtime/waits/run-wait-resolution'
+import { toWorkspaceBaseRoot } from '../workspaces/workspace-service'
 import { createSandboxArtifactService } from './sandbox-artifacts'
 import { buildSandboxExecutionOutput } from './sandbox-result'
 import { createSandboxStagingService } from './sandbox-staging'
+import { pruneSandboxInstallArtifacts, sweepStaleSandboxRuns } from './sandbox-storage'
 
 export interface SandboxWorker {
   processQueuedExecutions: () => Promise<number>
   start: () => void
   stop: () => Promise<void>
+  sweepStaleRuns: () => Promise<void>
 }
+
+const STALE_RUN_SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000
 
 const toApprovedRuntimeNames = (requestJson: unknown): string[] => {
   if (
@@ -72,6 +77,50 @@ export const createSandboxWorker = (input: {
     fileStorageRoot: input.config.files.storage.root,
   })
   const pollIntervalMs = Math.max(500, input.config.multiagent.worker.pollIntervalMs)
+  const runRetentionMs = Math.max(0, input.config.sandbox.runRetentionDays) * 24 * 60 * 60 * 1000
+  const workspacesRootRef = toWorkspaceBaseRoot(input.config.files.storage.root)
+  let lastStaleRunSweepMs: number | null = null
+
+  const sweepStaleRuns = async (): Promise<void> => {
+    if (runRetentionMs <= 0) {
+      return
+    }
+
+    const startedAtMs = Date.now()
+    lastStaleRunSweepMs = startedAtMs
+
+    const swept = await sweepStaleSandboxRuns({
+      nowMs: startedAtMs,
+      retentionMs: runRetentionMs,
+      workspacesRootRef,
+    })
+
+    if (swept.removedRunCount > 0) {
+      logger.info('Removed stale sandbox run directories', {
+        reclaimedBytes: swept.reclaimedBytes,
+        removedRunCount: swept.removedRunCount,
+        retentionDays: input.config.sandbox.runRetentionDays,
+        scannedRunCount: swept.scannedRunCount,
+      })
+    }
+  }
+
+  const sweepStaleRunsWhenDue = async (): Promise<void> => {
+    if (
+      lastStaleRunSweepMs !== null &&
+      Date.now() - lastStaleRunSweepMs < STALE_RUN_SWEEP_INTERVAL_MS
+    ) {
+      return
+    }
+
+    try {
+      await sweepStaleRuns()
+    } catch (error) {
+      logger.warn('Failed to sweep stale sandbox run directories', {
+        message: error instanceof Error ? error.message : 'Unknown stale sandbox run sweep failure',
+      })
+    }
+  }
 
   const toScope = (
     execution: Pick<SandboxExecutionRecord, 'sessionId' | 'tenantId'>,
@@ -393,6 +442,19 @@ export const createSandboxWorker = (input: {
     const executed = await input.runner.runExecution(stagedExecution)
     const completedAt = input.services.clock.nowIso()
 
+    // The script has finished, so the installed package tree is dead weight.
+    // Artifact promotion and write-backs only read staged inputs and script
+    // output, never node_modules.
+    try {
+      await pruneSandboxInstallArtifacts(staged.value.workRootRef)
+    } catch (error) {
+      logger.warn('Failed to prune sandbox install artifacts', {
+        executionId: execution.id,
+        message: error instanceof Error ? error.message : 'Unknown sandbox prune failure',
+        tenantId: execution.tenantId,
+      })
+    }
+
     if (!executed.ok) {
       await markExecutionFailed({
         completedAt,
@@ -537,6 +599,8 @@ export const createSandboxWorker = (input: {
   }
 
   const processQueuedExecutions = async (): Promise<number> => {
+    await sweepStaleRunsWhenDue()
+
     const queued = executionRepository.listQueuedGlobal(10)
 
     if (!queued.ok) {
@@ -603,5 +667,6 @@ export const createSandboxWorker = (input: {
     processQueuedExecutions,
     start: lifecycle.start,
     stop: lifecycle.stop,
+    sweepStaleRuns,
   }
 }

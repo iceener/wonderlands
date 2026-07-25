@@ -35,16 +35,19 @@ const createPreparedExecution = async (
   const inputRootRef = join(hostRootRef, 'input')
   const outputRootRef = join(hostRootRef, 'output')
   const workRootRef = join(hostRootRef, 'work')
+  const packageCacheRef = join(hostRootRef, 'cache', 'packages')
 
   await mkdir(inputRootRef, { recursive: true })
   await mkdir(outputRootRef, { recursive: true })
   await mkdir(workRootRef, { recursive: true })
+  await mkdir(packageCacheRef, { recursive: true })
 
   return {
     executionId: 'sbx_test_runner',
     hostRootRef,
     inputRootRef,
     outputRootRef,
+    packageCacheRef,
     packages: [],
     policySnapshotJson: {
       enabled: true,

@@ -288,6 +288,7 @@ export const createSandboxStagingService = (input: {
           executionId: execution.id,
           hostRootRef,
           inputRootRef,
+          packageCacheRef: layout.packageCacheRef,
           packages: packages.value.map((pkg) => ({
             id: pkg.id,
             installScriptsAllowed: pkg.installScriptsAllowed,

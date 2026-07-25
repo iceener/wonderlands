@@ -69,6 +69,7 @@ export interface PreparedSandboxExecution {
     args: unknown
     runtimeName: string
   }) => Promise<Result<unknown, DomainError>>
+  packageCacheRef: string
   packages: PreparedSandboxPackage[]
   outputRootRef: string
   policySnapshotJson: Record<string, unknown>

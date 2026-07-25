@@ -17,6 +17,7 @@ interface WorkspaceServiceDeps {
 export interface WorkspaceLayout {
   agentsRef: string
   attachmentsRef: string
+  packageCacheRef: string
   runRef: string
   sessionRef: string
   vaultRef: string
@@ -32,7 +33,7 @@ const ensureDirectory = (path: string): void => {
   mkdirSync(path, { recursive: true })
 }
 
-const toWorkspaceBaseRoot = (fileStorageRoot: string): string =>
+export const toWorkspaceBaseRoot = (fileStorageRoot: string): string =>
   resolve(fileStorageRoot, '..', 'workspaces')
 
 const toWorkspaceRootRef = (baseRoot: string, tenantId: string, accountId: string): string =>
@@ -44,6 +45,11 @@ const toVaultRef = (workspace: WorkspaceRecord): string => join(workspace.rootRe
 
 const toAttachmentsRef = (workspace: WorkspaceRecord): string =>
   join(toVaultRef(workspace), 'attachments')
+
+// Shared across every run and sandbox in the workspace: package caches are
+// content addressed, so per-sandbox copies only duplicate the same tarballs.
+const toPackageCacheRef = (workspace: WorkspaceRecord): string =>
+  join(workspace.rootRef, 'cache', 'packages')
 
 const toSessionRef = (workspace: WorkspaceRecord, sessionId: WorkSessionId): string =>
   join(workspace.rootRef, 'sessions', sessionId)
@@ -215,6 +221,12 @@ export const createWorkspaceService = (db: RepositoryDatabase, deps: WorkspaceSe
     return attachmentsRef
   }
 
+  const ensurePackageCacheRef = (workspace: WorkspaceRecord): string => {
+    const packageCacheRef = toPackageCacheRef(workspace)
+    ensureDirectory(packageCacheRef)
+    return packageCacheRef
+  }
+
   const ensureSessionRef = (workspace: WorkspaceRecord, sessionId: WorkSessionId): string =>
     toSessionRef(workspace, sessionId)
 
@@ -228,6 +240,7 @@ export const createWorkspaceService = (db: RepositoryDatabase, deps: WorkspaceSe
   ): WorkspaceLayout => ({
     agentsRef: ensureAgentsRef(workspace),
     attachmentsRef: ensureAttachmentsRef(workspace),
+    packageCacheRef: ensurePackageCacheRef(workspace),
     runRef: ensureRunRef(workspace, runId),
     sessionRef: ensureSessionRef(workspace, sessionId),
     vaultRef: ensureVaultRef(workspace),
@@ -240,6 +253,7 @@ export const createWorkspaceService = (db: RepositoryDatabase, deps: WorkspaceSe
     ensureAccountWorkspaceResolution,
     ensureAgentsRef,
     ensureAttachmentsRef,
+    ensurePackageCacheRef,
     ensureVaultRef,
     ensureRunRef,
     ensureSessionRef,

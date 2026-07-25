@@ -19,7 +19,8 @@
     "test:fast": "vitest run --config ./vitest.config.ts",
     "test:extended": "TEST_TIER=extended vitest run --config ./vitest.config.ts",
     "test:watch": "vitest --config ./vitest.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sandbox:prune-runs": "node --import tsx scripts/prune-sandbox-runs.ts"
   },
   "dependencies": {
     "@google/genai": "^2.12.0",

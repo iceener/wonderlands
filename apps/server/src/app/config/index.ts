@@ -121,6 +121,7 @@ const envSchema = z.object({
   SANDBOX_LO_BINARY: z.string().optional(),
   SANDBOX_LO_BOOTSTRAP_ENTRY: z.string().optional(),
   SANDBOX_PROVIDER: z.string().optional(),
+  SANDBOX_RUN_RETENTION_DAYS: z.string().optional(),
   EVENT_STREAM_MAX_FOLLOW_MS: z.string().optional(),
   MCP_SERVERS_FILE: z.string().optional(),
   MCP_SECRET_ENCRYPTION_KEY: z.string().optional(),
@@ -335,6 +336,7 @@ export interface AppConfig {
       bootstrapEntry: string | null
     }
     provider: SandboxProvider
+    runRetentionDays: number
   }
 }
 
@@ -520,6 +522,11 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
   const sandboxProvider = sandboxProviderSchema.parse(raw.SANDBOX_PROVIDER ?? 'local_dev')
   const sandboxLoBinary = parseOptionalString(raw.SANDBOX_LO_BINARY)
   const sandboxLoBootstrapEntry = parseOptionalString(raw.SANDBOX_LO_BOOTSTRAP_ENTRY)
+  const sandboxRunRetentionDays = parseInteger(
+    raw.SANDBOX_RUN_RETENTION_DAYS,
+    7,
+    'SANDBOX_RUN_RETENTION_DAYS',
+  )
   const eventStreamMaxFollowMs = parseInteger(
     raw.EVENT_STREAM_MAX_FOLLOW_MS,
     5 * 60 * 1000,
@@ -785,6 +792,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
           : null,
       },
       provider: sandboxProvider,
+      runRetentionDays: sandboxRunRetentionDays,
     },
     server: {
       eventStreamMaxFollowMs,

@@ -27,11 +27,13 @@ const createPreparedExecution = async (): Promise<PreparedSandboxExecution> => {
   const inputRootRef = join(hostRootRef, 'input')
   const outputRootRef = join(hostRootRef, 'output')
   const workRootRef = join(hostRootRef, 'work')
+  const packageCacheRef = join(hostRootRef, 'cache', 'packages')
   const workspaceMountRef = join(hostRootRef, 'workspace', 'demo')
 
   await mkdir(inputRootRef, { recursive: true })
   await mkdir(outputRootRef, { recursive: true })
   await mkdir(workRootRef, { recursive: true })
+  await mkdir(packageCacheRef, { recursive: true })
   await mkdir(workspaceMountRef, { recursive: true })
   await writeFile(join(workspaceMountRef, 'input.txt'), 'mounted content', 'utf8')
 
@@ -40,6 +42,7 @@ const createPreparedExecution = async (): Promise<PreparedSandboxExecution> => {
     hostRootRef,
     inputRootRef,
     outputRootRef,
+    packageCacheRef,
     packages: [],
     policySnapshotJson: {
       enabled: true,
