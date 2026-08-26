@@ -14,6 +14,7 @@ import {
   parseCsv,
   parseInteger,
   parseNonNegativeInteger,
+  parseOptionalOriginUrl,
   parseOptionalString,
   parseUnitInterval,
   parseUrl,
@@ -109,6 +110,7 @@ const envSchema = z.object({
   MULTIAGENT_WORKER_AUTO_START: z.string().optional(),
   MULTIAGENT_WORKER_POLL_MS: z.string().optional(),
   NODE_ENV: z.string().optional(),
+  PUBLIC_URL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_BASE_URL: z.string().optional(),
   OPENAI_DEFAULT_MODEL: z.string().optional(),
@@ -189,6 +191,7 @@ export interface AppConfig {
       maxAgeSeconds: number
     }
     maxRequestBodyBytes: number
+    publicUrl: string | null
     version: string
   }
   ai: {
@@ -365,6 +368,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
   const host = raw.HOST?.trim() || '127.0.0.1'
   const port = parseInteger(raw.PORT, 3000, 'PORT')
   const basePath = parseBasePath(raw.API_BASE_PATH)
+  const publicUrl = parseOptionalOriginUrl(raw.PUBLIC_URL, 'PUBLIC_URL')
   const allowOrigins = parseCsv(raw.CORS_ALLOW_ORIGINS, defaultCorsOrigins)
   const allowCredentials = parseBoolean(raw.CORS_ALLOW_CREDENTIALS, true, 'CORS_ALLOW_CREDENTIALS')
   const contextAssemblyMode = contextAssemblyModeSchema.parse(raw.CONTEXT_ASSEMBLY_MODE ?? 'legacy')
@@ -643,6 +647,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
         maxAgeSeconds: parseInteger(raw.CORS_MAX_AGE_SECONDS, 600, 'CORS_MAX_AGE_SECONDS'),
       },
       maxRequestBodyBytes,
+      publicUrl,
       version: 'v1',
     },
     ai: {

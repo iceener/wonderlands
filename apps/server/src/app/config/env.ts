@@ -75,6 +75,27 @@ export const parseOptionalString = (value: string | undefined): string | null =>
   return trimmed ? trimmed : null
 }
 
+export const parseOptionalOriginUrl = (
+  value: string | undefined,
+  fieldName: string,
+): string | null => {
+  const trimmed = value?.trim()
+  if (!trimmed) {
+    return null
+  }
+
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.search || parsed.hash || !['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error('invalid origin')
+    }
+
+    return parsed.origin
+  } catch {
+    throw new Error(`${fieldName} must be an absolute http(s) origin URL`)
+  }
+}
+
 export const parseUrl = (
   value: string | undefined,
   fallback: string,

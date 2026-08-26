@@ -14,6 +14,7 @@ import type { RepositoryDatabase } from '../../../../db/repository-database'
 import { DomainErrorException } from '../../../../shared/errors'
 import { ok } from '../../../../shared/result'
 import type { TenantScope } from '../../../../shared/scope'
+import { resolveMcpOauthCallbackUrl } from './mcp-oauth-callback-url'
 import { isStaticServerVisibleToTenant } from './mcp-route-presenters'
 import type { createMcpServerInputSchema } from './mcp-route-schemas'
 
@@ -121,8 +122,16 @@ export const listAssignmentsByProfileOrEmpty = (
     : ok([])
 
 export const buildMcpOauthCallbackUrl = (c: Context<AppEnv>): string => {
-  const callbackPath = `${c.get('config').api.basePath}/mcp/oauth/callback`
-  return new URL(callbackPath, c.req.url).toString()
+  const config = c.get('config')
+
+  return resolveMcpOauthCallbackUrl({
+    apiBasePath: config.api.basePath,
+    forwardedHost: c.req.header('x-forwarded-host') ?? c.req.header('host'),
+    forwardedProto: c.req.header('x-forwarded-proto'),
+    preferHttpsForPublicHosts: config.app.env === 'production',
+    publicUrl: config.api.publicUrl,
+    requestUrl: c.req.url,
+  })
 }
 
 export const resolveMcpServerId = (

@@ -7,6 +7,7 @@ test('loadConfig provides defaults without requiring .env', () => {
   const config = loadConfig({})
 
   assert.equal(config.api.basePath, '/api')
+  assert.equal(config.api.publicUrl, null)
   assert.equal(config.ai.defaults.provider, 'openai')
   assert.equal(config.ai.defaults.model, 'gpt-5.4')
   assert.equal(config.ai.modelRegistry.aliases.google_default.model, 'gemini-3.1-pro-preview')
@@ -34,6 +35,21 @@ test('loadConfig provides defaults without requiring .env', () => {
   assert.equal(config.kernel.local.cdpUrl, 'http://127.0.0.1:9222/')
   assert.equal(config.kernel.cloud.apiUrl, 'https://api.kernel.sh/')
   assert.match(config.database.path, /05_04_api\.sqlite$/)
+})
+
+test('loadConfig parses PUBLIC_URL as the OAuth callback origin', () => {
+  const config = loadConfig({
+    PUBLIC_URL: 'https://overment.ai/',
+  })
+
+  assert.equal(config.api.publicUrl, 'https://overment.ai')
+  assert.throws(
+    () =>
+      loadConfig({
+        PUBLIC_URL: 'overment.ai',
+      }),
+    /PUBLIC_URL must be an absolute http\(s\) origin URL/,
+  )
 })
 
 test('loadConfig parses context shadow rollout controls', () => {
