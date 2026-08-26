@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/client'
 
 import type { DomainError } from '../../shared/errors'
 import { err, ok, type Result } from '../../shared/result'

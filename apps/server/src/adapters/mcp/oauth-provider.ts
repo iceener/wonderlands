@@ -1,13 +1,11 @@
-import type {
-  OAuthClientProvider,
-  OAuthDiscoveryState,
-} from '@modelcontextprotocol/sdk/client/auth.js'
-import { auth } from '@modelcontextprotocol/sdk/client/auth.js'
-import type {
-  OAuthClientInformationMixed,
-  OAuthClientMetadata,
-  OAuthTokens,
-} from '@modelcontextprotocol/sdk/shared/auth.js'
+import {
+  auth,
+  type OAuthClientMetadata,
+  type OAuthClientProvider,
+  type OAuthDiscoveryState,
+  type StoredOAuthClientInformation,
+  type StoredOAuthTokens,
+} from '@modelcontextprotocol/client'
 
 import { createMcpOauthAuthorizationRepository } from '../../adapters/persistence/sqlite/mcp/mcp-oauth-authorization-repository'
 import { createMcpOauthCredentialRepository } from '../../adapters/persistence/sqlite/mcp/mcp-oauth-credential-repository'
@@ -63,7 +61,7 @@ const buildClientMetadata = (
 
 const toStaticClientInformation = (
   authConfig: McpAuthorizationCodeConfig,
-): OAuthClientInformationMixed | undefined => {
+): StoredOAuthClientInformation | undefined => {
   if (!authConfig.clientId) {
     return undefined
   }
@@ -115,9 +113,9 @@ class StoredMcpOAuthProvider implements OAuthClientProvider {
   }
 
   private upsertCredential(input: {
-    clientInformation?: OAuthClientInformationMixed | null
+    clientInformation?: StoredOAuthClientInformation | null
     discoveryState?: OAuthDiscoveryState | null
-    tokens?: OAuthTokens | null
+    tokens?: StoredOAuthTokens | null
   }): void {
     const existing = this.getCredentialRecord()
     const now = this.options.nowIso()
@@ -179,7 +177,7 @@ class StoredMcpOAuthProvider implements OAuthClientProvider {
     return this.authorizationUrl
   }
 
-  clientInformation(): OAuthClientInformationMixed | undefined {
+  clientInformation(): StoredOAuthClientInformation | undefined {
     const stored = this.getCredentialRecord()
     const revealed = revealStoredOauthClientInformation(
       stored?.clientInformationJson,
@@ -189,20 +187,20 @@ class StoredMcpOAuthProvider implements OAuthClientProvider {
     return revealed ?? toStaticClientInformation(this.options.auth)
   }
 
-  saveClientInformation(clientInformation: OAuthClientInformationMixed): void {
+  saveClientInformation(clientInformation: StoredOAuthClientInformation): void {
     this.upsertCredential({
       clientInformation,
     })
   }
 
-  tokens(): OAuthTokens | undefined {
+  tokens(): StoredOAuthTokens | undefined {
     return revealStoredOauthTokens(
       this.getCredentialRecord()?.tokensJson,
       this.options.encryptionKey,
     )
   }
 
-  saveTokens(tokens: OAuthTokens): void {
+  saveTokens(tokens: StoredOAuthTokens): void {
     this.upsertCredential({
       tokens,
     })

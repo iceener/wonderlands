@@ -1,18 +1,16 @@
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import {
+  Client,
   ClientCredentialsProvider,
+  type OAuthClientProvider,
   PrivateKeyJwtProvider,
   StaticPrivateKeyJwtProvider,
-} from '@modelcontextprotocol/sdk/client/auth-extensions.js'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+  StreamableHTTPClientTransport,
+  type StreamableHTTPClientTransportOptions,
+} from '@modelcontextprotocol/client'
 import {
   StdioClientTransport,
   type StdioServerParameters,
-} from '@modelcontextprotocol/sdk/client/stdio.js'
-import {
-  StreamableHTTPClientTransport,
-  type StreamableHTTPClientTransportOptions,
-} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+} from '@modelcontextprotocol/client/stdio'
 
 import type { McpServerConfig } from './types'
 
@@ -103,10 +101,18 @@ export const createMcpClientBundle = (
     authProvider?: OAuthClientProvider
   } = {},
 ): McpClientBundle => {
-  const client = new Client({
-    name: clientInfo.name,
-    version: clientInfo.version,
-  })
+  const client = new Client(
+    {
+      name: clientInfo.name,
+      version: clientInfo.version,
+    },
+    {
+      // Probe 2026-07-28 first, then fall back to initialize for 1.x servers.
+      versionNegotiation: {
+        mode: 'auto',
+      },
+    },
+  )
 
   if (server.kind === 'stdio') {
     const transport = new StdioClientTransport({

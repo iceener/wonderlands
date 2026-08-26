@@ -1,5 +1,5 @@
+import type { Tool } from '@modelcontextprotocol/client'
 import { RESOURCE_URI_META_KEY } from '@modelcontextprotocol/ext-apps'
-import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 
 import type { McpAppsToolMeta, McpAppToolVisibility } from './types'
 

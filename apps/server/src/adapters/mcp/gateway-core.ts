@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import {
   type CallToolResult,
-  CallToolResultSchema,
   type ListResourcesResult,
   type ListResourceTemplatesResult,
-  ListResourceTemplatesResultSchema,
   type LoggingLevel,
-  LoggingMessageNotificationSchema,
   type ReadResourceResult,
-} from '@modelcontextprotocol/sdk/types.js'
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { context as otelContext, type SpanContext, TraceFlags, trace } from '@opentelemetry/api'
 import type { ToolContext, ToolRegistry, ToolSpec } from '../../application/tooling/tool-registry'
 import type { AppDatabase } from '../../db/client'
@@ -28,7 +25,7 @@ import { createMcpServerRepository } from '../persistence/sqlite/mcp/mcp-server-
 import { createMcpToolAssignmentRepository } from '../persistence/sqlite/mcp/mcp-tool-assignment-repository'
 import { createMcpToolCacheRepository } from '../persistence/sqlite/mcp/mcp-tool-cache-repository'
 import { createMcpClientBundle } from './client-factory'
-import { toMcpDomainError } from './errors'
+import { isMcpOAuthChallenge, toMcpDomainError } from './errors'
 import {
   isWorkspaceScopedFilesServer,
   resolveWorkspaceScopedPrefix,
@@ -67,8 +64,6 @@ const mapLogLevel = (level: LoggingLevel): 'debug' | 'error' | 'info' | 'warn' =
 
 const summarizeError = (error: unknown): string =>
   error instanceof Error ? error.message : 'Unknown MCP failure'
-
-const looksLikeOAuthChallenge = (message: string): boolean => /unauthorized|401/i.test(message)
 
 const toMcpTraceObservationKey = (context: ToolContext): string =>
   context.toolCallId ? `tool:${context.toolCallId}` : `run:${context.run.id}`
@@ -391,7 +386,7 @@ export const createMcpGateway = (input: {
 
   const attachTransportLogging = (state: ConnectedServerState) => {
     if (state.client) {
-      state.client.setNotificationHandler(LoggingMessageNotificationSchema, (notification) => {
+      state.client.setNotificationHandler('notifications/message', (notification) => {
         logProtocolMessage(state, notification.params.level, {
           data: notification.params.data,
           logger: notification.params.logger ?? null,
@@ -803,7 +798,7 @@ export const createMcpGateway = (input: {
       if (
         effectiveRegistration.config.kind === 'streamable_http' &&
         effectiveRegistration.config.auth.kind === 'none' &&
-        looksLikeOAuthChallenge(state.lastError)
+        isMcpOAuthChallenge(error)
       ) {
         state.lastError = `MCP OAuth authorization is required for ${effectiveRegistration.config.id}`
         state.status = 'authorization_required'
@@ -907,14 +902,11 @@ export const createMcpGateway = (input: {
       })
 
       try {
-        const result = await state.client.callTool(
-          {
-            ...(Object.keys(traceMeta).length > 0 ? { _meta: traceMeta } : {}),
-            arguments: normalizedArgs,
-            name: descriptor.remoteName,
-          },
-          CallToolResultSchema,
-        )
+        const result = await state.client.callTool({
+          ...(Object.keys(traceMeta).length > 0 ? { _meta: traceMeta } : {}),
+          arguments: normalizedArgs,
+          name: descriptor.remoteName,
+        })
 
         if (!('content' in result)) {
           return err({
@@ -969,13 +961,10 @@ export const createMcpGateway = (input: {
       }
 
       try {
-        const result = await readyState.value.client.callTool(
-          {
-            arguments: args ?? {},
-            name,
-          },
-          CallToolResultSchema,
-        )
+        const result = await readyState.value.client.callTool({
+          arguments: args ?? {},
+          name,
+        })
 
         if (!('content' in result)) {
           return err({
@@ -1011,12 +1000,8 @@ export const createMcpGateway = (input: {
       }
 
       try {
-        const result = await readyState.value.client.request(
-          {
-            method: 'resources/templates/list',
-            ...(cursor ? { params: { cursor } } : {}),
-          },
-          ListResourceTemplatesResultSchema,
+        const result = await readyState.value.client.listResourceTemplates(
+          cursor ? { cursor } : undefined,
         )
 
         return ok(result)

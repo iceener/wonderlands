@@ -1,8 +1,10 @@
-import type { OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js'
 import type {
   OAuthClientInformationMixed,
+  OAuthDiscoveryState,
   OAuthTokens,
-} from '@modelcontextprotocol/sdk/shared/auth.js'
+  StoredOAuthClientInformation,
+  StoredOAuthTokens,
+} from '@modelcontextprotocol/client'
 
 import type {
   McpOauthDiscoveryStateJson,
@@ -14,7 +16,7 @@ import { decryptStoredSecret, encryptStoredSecret } from './stored-auth'
 export type { McpStoredOAuthClientInformation, McpStoredOAuthTokens }
 
 export const protectStoredOauthTokens = (
-  tokens: OAuthTokens | null,
+  tokens: OAuthTokens | StoredOAuthTokens | null,
   encryptionKey: string | null,
 ): McpStoredOAuthTokens | null => {
   if (!tokens) {
@@ -33,6 +35,7 @@ export const protectStoredOauthTokens = (
           id_token: encryptStoredSecret(tokens.id_token, encryptionKey, 'MCP OAuth ID token')!,
         }
       : {}),
+    ...('issuer' in tokens && tokens.issuer !== undefined ? { issuer: tokens.issuer } : {}),
     ...(tokens.refresh_token !== undefined
       ? {
           refresh_token: encryptStoredSecret(
@@ -50,7 +53,7 @@ export const protectStoredOauthTokens = (
 export const revealStoredOauthTokens = (
   tokens: McpStoredOAuthTokens | null | undefined,
   encryptionKey: string | null,
-): OAuthTokens | undefined => {
+): StoredOAuthTokens | undefined => {
   if (!tokens) {
     return undefined
   }
@@ -74,6 +77,7 @@ export const revealStoredOauthTokens = (
     access_token: accessToken,
     ...(tokens.expires_in !== undefined ? { expires_in: tokens.expires_in } : {}),
     ...(idToken !== undefined ? { id_token: idToken } : {}),
+    ...(tokens.issuer !== undefined ? { issuer: tokens.issuer } : {}),
     ...(refreshToken !== undefined ? { refresh_token: refreshToken } : {}),
     ...(tokens.scope !== undefined ? { scope: tokens.scope } : {}),
     token_type: tokens.token_type,
@@ -81,7 +85,7 @@ export const revealStoredOauthTokens = (
 }
 
 export const protectStoredOauthClientInformation = (
-  clientInformation: OAuthClientInformationMixed | null,
+  clientInformation: OAuthClientInformationMixed | StoredOAuthClientInformation | null,
   encryptionKey: string | null,
 ): McpStoredOAuthClientInformation | null => {
   if (!clientInformation) {
@@ -109,13 +113,16 @@ export const protectStoredOauthClientInformation = (
           client_secret_expires_at: clientInformation.client_secret_expires_at,
         }
       : {}),
+    ...('issuer' in clientInformation && clientInformation.issuer !== undefined
+      ? { issuer: clientInformation.issuer }
+      : {}),
   }
 }
 
 export const revealStoredOauthClientInformation = (
   clientInformation: McpStoredOAuthClientInformation | null | undefined,
   encryptionKey: string | null,
-): OAuthClientInformationMixed | undefined => {
+): StoredOAuthClientInformation | undefined => {
   if (!clientInformation) {
     return undefined
   }
@@ -138,6 +145,7 @@ export const revealStoredOauthClientInformation = (
           client_secret_expires_at: clientInformation.client_secret_expires_at,
         }
       : {}),
+    ...(clientInformation.issuer !== undefined ? { issuer: clientInformation.issuer } : {}),
   }
 }
 

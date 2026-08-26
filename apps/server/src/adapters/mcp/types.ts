@@ -5,7 +5,7 @@ import type {
   LoggingLevel,
   ReadResourceResult,
   Tool,
-} from '@modelcontextprotocol/sdk/types.js'
+} from '@modelcontextprotocol/client'
 
 import type { ToolContext } from '../../application/tooling/tool-registry'
 import type { DomainError } from '../../shared/errors'

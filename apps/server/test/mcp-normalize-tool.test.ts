@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { Tool } from '@modelcontextprotocol/sdk/types.js'
+import type { Tool } from '@modelcontextprotocol/client'
 import { test } from 'vitest'
 
 import { normalizeMcpTool } from '../src/adapters/mcp/normalize-tool'

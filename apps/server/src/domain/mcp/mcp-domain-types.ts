@@ -3,8 +3,8 @@ import type { EncryptedSecret } from '../../shared/secret-box'
 /**
  * Protocol-neutral MCP domain types shared across the mcp domain repositories.
  *
- * These types intentionally avoid depending on the `@modelcontextprotocol/sdk`
- * package, Drizzle, the database client, the application layer, or adapters.
+ * These types intentionally avoid depending on MCP SDK packages,
+ * Drizzle, the database client, the application layer, or adapters.
  * They describe the shape of persisted MCP data as understood by the domain,
  * independent of any storage engine or wire protocol.
  */
@@ -100,6 +100,7 @@ export interface McpStoredOAuthTokens {
   access_token: EncryptedSecret | string
   expires_in?: number
   id_token?: EncryptedSecret | string
+  issuer?: string
   refresh_token?: EncryptedSecret | string
   scope?: string
   token_type: string
@@ -111,6 +112,7 @@ export interface McpStoredOAuthClientInformation {
   client_id_issued_at?: number
   client_secret?: EncryptedSecret | string
   client_secret_expires_at?: number
+  issuer?: string
 }
 
 /** Opaque JSON blob for cached OAuth discovery state (protocol-neutral). */

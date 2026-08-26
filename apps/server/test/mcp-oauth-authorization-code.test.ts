@@ -11,6 +11,8 @@ import type { TenantScope } from '../src/shared/scope'
 import { seedApiKeyAuth } from './helpers/api-key-auth'
 import { createAsyncTestHarness } from './helpers/create-test-app'
 
+const OAUTH_FIXTURE_ORIGIN = 'http://127.0.0.1'
+
 const createOAuthFixtureServer = () => {
   let refreshGrantCount = 0
 
@@ -65,23 +67,26 @@ const createOAuthFixtureServer = () => {
       const request = input instanceof Request ? input : new Request(input, init)
       const url = new URL(request.url)
 
-      if (url.pathname === '/.well-known/oauth-protected-resource') {
+      if (
+        url.pathname === '/.well-known/oauth-protected-resource' ||
+        url.pathname === '/.well-known/oauth-protected-resource/mcp'
+      ) {
         return Response.json({
-          authorization_servers: ['http://oauth-fixture.test'],
-          resource: 'http://oauth-fixture.test/mcp',
+          authorization_servers: [OAUTH_FIXTURE_ORIGIN],
+          resource: `${OAUTH_FIXTURE_ORIGIN}/mcp`,
           scopes_supported: ['offline_access', 'tools:read'],
         })
       }
 
       if (url.pathname === '/.well-known/oauth-authorization-server') {
         return Response.json({
-          authorization_endpoint: 'http://oauth-fixture.test/authorize',
+          authorization_endpoint: `${OAUTH_FIXTURE_ORIGIN}/authorize`,
           code_challenge_methods_supported: ['S256'],
           grant_types_supported: ['authorization_code', 'refresh_token'],
-          issuer: 'http://oauth-fixture.test',
-          registration_endpoint: 'http://oauth-fixture.test/register',
+          issuer: OAUTH_FIXTURE_ORIGIN,
+          registration_endpoint: `${OAUTH_FIXTURE_ORIGIN}/register`,
           response_types_supported: ['code'],
-          token_endpoint: 'http://oauth-fixture.test/token',
+          token_endpoint: `${OAUTH_FIXTURE_ORIGIN}/token`,
           token_endpoint_auth_methods_supported: ['none'],
         })
       }
@@ -131,12 +136,18 @@ const createOAuthFixtureServer = () => {
           authorization !== 'Bearer access-token-initial' &&
           authorization !== 'Bearer access-token-refreshed'
         ) {
-          return new Response('Unauthorized', {
-            headers: {
-              'WWW-Authenticate': 'Bearer',
+          return Response.json(
+            {
+              error: 'invalid_token',
+              error_description: 'Missing Authorization header',
             },
-            status: 401,
-          })
+            {
+              headers: {
+                'WWW-Authenticate': `Bearer error="invalid_token", error_description="Missing Authorization header", resource_metadata="${OAUTH_FIXTURE_ORIGIN}/.well-known/oauth-protected-resource/mcp"`,
+              },
+              status: 401,
+            },
+          )
         }
 
         const transport = new WebStandardStreamableHTTPServerTransport({
@@ -152,7 +163,7 @@ const createOAuthFixtureServer = () => {
         status: 404,
       })
     },
-    url: 'http://oauth-fixture.test/mcp',
+    url: `${OAUTH_FIXTURE_ORIGIN}/mcp`,
   }
 }
 
@@ -292,14 +303,13 @@ test('MCP OAuth authorization-code flow persists tokens and refreshes them throu
     return
   }
 
-  assert.deepEqual(
-    revealStoredOauthTokens(credentials.value.tokensJson, runtime.config.mcp.secretEncryptionKey),
-    {
-      access_token: 'access-token-initial',
-      refresh_token: 'refresh-token-1',
-      token_type: 'Bearer',
-    },
+  const initialTokens = revealStoredOauthTokens(
+    credentials.value.tokensJson,
+    runtime.config.mcp.secretEncryptionKey,
   )
+  assert.equal(initialTokens?.access_token, 'access-token-initial')
+  assert.equal(initialTokens?.refresh_token, 'refresh-token-1')
+  assert.equal(initialTokens?.token_type, 'Bearer')
 
   const staleTokenUpdate = credentialRepository.upsert(tenantScope, {
     id: credentials.value.id,
@@ -336,17 +346,13 @@ test('MCP OAuth authorization-code flow persists tokens and refreshes them throu
     return
   }
 
-  assert.deepEqual(
-    revealStoredOauthTokens(
-      refreshedCredentials.value.tokensJson,
-      runtime.config.mcp.secretEncryptionKey,
-    ),
-    {
-      access_token: 'access-token-refreshed',
-      refresh_token: 'refresh-token-1',
-      token_type: 'Bearer',
-    },
+  const refreshedTokens = revealStoredOauthTokens(
+    refreshedCredentials.value.tokensJson,
+    runtime.config.mcp.secretEncryptionKey,
   )
+  assert.equal(refreshedTokens?.access_token, 'access-token-refreshed')
+  assert.equal(refreshedTokens?.refresh_token, 'refresh-token-1')
+  assert.equal(refreshedTokens?.token_type, 'Bearer')
 })
 
 test('MCP OAuth can be started for auth:none HTTP servers after an unauthorized response', async () => {

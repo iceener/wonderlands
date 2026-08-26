@@ -1,5 +1,5 @@
-import type { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import type { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import type { StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import type { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import type { ToolRegistry } from '../../application/tooling/tool-registry'
 import type { AppLogger } from '../../shared/logger'
 import type { TenantScope } from '../../shared/scope'

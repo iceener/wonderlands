@@ -1,4 +1,4 @@
-import type { Tool } from '@modelcontextprotocol/sdk/types.js'
+import type { Tool } from '@modelcontextprotocol/client'
 
 import { isMcpToolModelVisible, parseMcpAppsToolMeta } from './apps-meta'
 import { createMcpToolFingerprint } from './tool-fingerprint'

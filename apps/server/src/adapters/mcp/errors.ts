@@ -1,11 +1,32 @@
-import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+import {
+  ProtocolError,
+  ProtocolErrorCode,
+  SdkError,
+  SdkErrorCode,
+  SdkHttpError,
+  UnauthorizedError,
+} from '@modelcontextprotocol/client'
 
 import type { DomainError } from '../../shared/errors'
 
+const OAUTH_CHALLENGE_MESSAGE = /unauthorized|401|invalid_token|www-authenticate/i
+
+export const isMcpOAuthChallenge = (error: unknown): boolean => {
+  if (UnauthorizedError.isInstance(error)) {
+    return true
+  }
+
+  if (SdkHttpError.isInstance(error) && error.status === 401) {
+    return true
+  }
+
+  const message = error instanceof Error ? error.message : String(error)
+  return OAUTH_CHALLENGE_MESSAGE.test(message)
+}
+
 export const toMcpDomainError = (serverId: string, error: unknown): DomainError => {
-  if (error instanceof StreamableHTTPError) {
-    if (error.code === 408 || error.code === 504) {
+  if (SdkHttpError.isInstance(error)) {
+    if (error.status === 408 || error.status === 504) {
       return {
         message: `MCP server ${serverId} timed out`,
         type: 'timeout',
@@ -13,25 +34,43 @@ export const toMcpDomainError = (serverId: string, error: unknown): DomainError 
     }
 
     return {
-      message: `MCP server ${serverId} returned HTTP ${error.code ?? 'unknown'}: ${error.message}`,
+      message: `MCP server ${serverId} returned HTTP ${error.status}: ${error.message}`,
       provider: `mcp:${serverId}`,
       type: 'provider',
     }
   }
 
-  if (error instanceof McpError) {
+  if (UnauthorizedError.isInstance(error)) {
+    return {
+      message: error.message,
+      provider: `mcp:${serverId}`,
+      type: 'provider',
+    }
+  }
+
+  if (SdkError.isInstance(error)) {
+    if (error.code === SdkErrorCode.RequestTimeout) {
+      return {
+        message: `MCP request to ${serverId} timed out`,
+        type: 'timeout',
+      }
+    }
+
+    return {
+      message: error.message,
+      provider: `mcp:${serverId}`,
+      type: 'provider',
+    }
+  }
+
+  if (ProtocolError.isInstance(error)) {
     switch (error.code) {
-      case ErrorCode.RequestTimeout:
-        return {
-          message: `MCP request to ${serverId} timed out`,
-          type: 'timeout',
-        }
-      case ErrorCode.InvalidParams:
+      case ProtocolErrorCode.InvalidParams:
         return {
           message: error.message,
           type: 'validation',
         }
-      case ErrorCode.MethodNotFound:
+      case ProtocolErrorCode.MethodNotFound:
         return {
           message: error.message,
           type: 'not_found',
@@ -61,7 +100,7 @@ export const toMcpDomainError = (serverId: string, error: unknown): DomainError 
   }
 
   return {
-    message: `Unknown MCP failure for server ${serverId}`,
+    message: `Unknown MCP failure for ${serverId}`,
     provider: `mcp:${serverId}`,
     type: 'provider',
   }

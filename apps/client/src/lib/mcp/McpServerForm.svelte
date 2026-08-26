@@ -419,7 +419,8 @@ const snapshotSuggestsOAuth = (s: BackendMcpServerSnapshot | null): boolean =>
   Boolean(
     s &&
       (s.status === 'authorization_required' ||
-        (s.status === 'degraded' && /unauthorized|401/i.test(s.lastError ?? ''))),
+        (s.status === 'degraded' &&
+          /unauthorized|401|invalid_token|www-authenticate/i.test(s.lastError ?? ''))),
   )
 
 const wait = (ms: number): Promise<void> =>
