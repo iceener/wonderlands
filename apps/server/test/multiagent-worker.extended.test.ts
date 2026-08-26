@@ -345,6 +345,18 @@ const drainWorker = async (
   }
 }
 
+const waitUntil = async (predicate: () => boolean, timeoutMs: number): Promise<void> => {
+  const startedAt = Date.now()
+
+  while (!predicate()) {
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error(`Timed out after ${timeoutMs}ms waiting for condition`)
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
 test('runtime startup reconciliation times out expired waits and resumes the run before polling starts', async () => {
   const harness = createTestHarness({
     AUTH_MODE: 'api_key',
@@ -743,7 +755,7 @@ test('worker can deliver a previously completed child run after restart without 
 test('worker heartbeats the child run claim while execution is still in flight', async () => {
   const { app, runtime } = createTestHarness({
     AUTH_MODE: 'api_key',
-    MULTIAGENT_LEASE_TTL_MS: '60',
+    MULTIAGENT_LEASE_TTL_MS: '500',
     NODE_ENV: 'test',
   })
   const { accountId, headers, tenantId } = seedApiKeyAuth(runtime)
@@ -796,7 +808,7 @@ test('worker heartbeats the child run claim while execution is still in flight',
     }
 
     if (runId !== rootRunId) {
-      await new Promise((resolve) => setTimeout(resolve, 120))
+      await new Promise((resolve) => setTimeout(resolve, 800))
       return ok(buildAssistantResponse('The child finished after a claim heartbeat.'))
     }
 
@@ -823,7 +835,15 @@ test('worker heartbeats the child run claim while execution is still in flight',
   const claimRepository = createRunClaimRepository(runtime.db)
   const workerPass = runtime.services.multiagent.processAvailableDecisions()
 
-  await new Promise((resolve) => setTimeout(resolve, 90))
+  await waitUntil(() => {
+    const claim = runtime.db
+      .select()
+      .from(runClaims)
+      .all()
+      .find((row) => row.runId === childRunId)
+
+    return Boolean(claim && claim.renewedAt > claim.acquiredAt)
+  }, 1_000)
 
   const conflictingClaim = claimRepository.claim(scope, {
     acquiredAt: new Date().toISOString(),

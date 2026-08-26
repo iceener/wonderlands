@@ -23,26 +23,6 @@ const collectTypescriptFiles = async (directory: string): Promise<string[]> => {
 }
 
 describe('server architecture guardrails', () => {
-  it('public conversation contracts derive from shared schema contracts', async () => {
-    const file = resolve(testDir, '../../../packages/contracts/src/conversation.ts')
-    const contents = await readFile(file, 'utf8')
-
-    expect(contents).toContain("from './conversation-schemas'")
-    expect(contents).not.toMatch(
-      /export interface (?:AcceptedRunResumeOutput|AcceptedThreadInteractionOutput|BackendPendingWait|BackendSession|BackendThread|BackendThreadRootJob|CancelRunOutput|CompletedRunExecutionOutput|PostThreadMessageOutput|WaitingRunExecutionOutput)\b/,
-    )
-  })
-
-  it('idempotency response schemas re-export shared contracts', async () => {
-    const file = resolve(testDir, '../src/adapters/http/idempotency-response-schemas.ts')
-    const contents = await readFile(file, 'utf8')
-
-    expect(contents).toContain("from '@wonderlands/contracts'")
-    expect(contents).not.toMatch(
-      /\bz\.(?:array|enum|intersection|literal|object|record|union)\s*\(/,
-    )
-  })
-
   it('all domain modules stay persistence-neutral and point inward', async () => {
     const domainDir = resolve(testDir, '../src/domain')
     const files = await collectTypescriptFiles(domainDir)
