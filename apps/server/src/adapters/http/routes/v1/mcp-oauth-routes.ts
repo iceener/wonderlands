@@ -180,7 +180,7 @@ export const registerMcpOauthRoutes = (routes: Hono<AppEnv>): void => {
       db: c.get('db'),
       encryptionKey: c.get('config').mcp.secretEncryptionKey,
       nowIso: c.get('services').clock.nowIso,
-      redirectUrl: buildMcpOauthCallbackUrl(c, serverId),
+      redirectUrl: buildMcpOauthCallbackUrl(c),
       responseOrigin: input.responseOrigin ?? null,
       scope: tenantScope,
       serverId,

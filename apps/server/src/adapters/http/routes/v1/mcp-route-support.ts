@@ -120,11 +120,8 @@ export const listAssignmentsByProfileOrEmpty = (
     ? createMcpToolAssignmentRepository(db).listByProfile(tenantScope, toolProfileId)
     : ok([])
 
-export const buildMcpOauthCallbackUrl = (c: Context<AppEnv>, serverId?: string): string => {
-  const callbackPath = serverId
-    ? `${c.get('config').api.basePath}/mcp/oauth/${encodeURIComponent(serverId)}/callback`
-    : `${c.get('config').api.basePath}/mcp/oauth/callback`
-
+export const buildMcpOauthCallbackUrl = (c: Context<AppEnv>): string => {
+  const callbackPath = `${c.get('config').api.basePath}/mcp/oauth/callback`
   return new URL(callbackPath, c.req.url).toString()
 }
 
