@@ -91,6 +91,7 @@ const envSchema = z.object({
   AGENT_TASK_WORKER_AUTO_START: z.string().optional(),
   AGENT_TASK_WORKER_BATCH_SIZE: z.string().optional(),
   AGENT_TASK_WORKER_POLL_MS: z.string().optional(),
+  GARDEN_BUILD_RETENTION_COUNT: z.string().optional(),
   GARDEN_WORKER_AUTO_START: z.string().optional(),
   GARDEN_WORKER_DEBOUNCE_MS: z.string().optional(),
   GARDEN_WORKER_POLL_MS: z.string().optional(),
@@ -274,6 +275,7 @@ export interface AppConfig {
     path: string
   }
   garden: {
+    buildArtifactKeepCount: number
     worker: {
       autoStart: boolean
       debounceWindowMs: number
@@ -497,6 +499,13 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
     raw.GARDEN_WORKER_AUTO_START,
     nodeEnv !== 'test',
     'GARDEN_WORKER_AUTO_START',
+  )
+  // Zero keeps every Garden build directory. Completed preview/publish pointers
+  // and in-progress builds are always retained when the count is positive.
+  const gardenBuildRetentionCount = parseNonNegativeInteger(
+    raw.GARDEN_BUILD_RETENTION_COUNT,
+    2,
+    'GARDEN_BUILD_RETENTION_COUNT',
   )
   const agentTaskWorkerAutoStart = parseBoolean(
     raw.AGENT_TASK_WORKER_AUTO_START,
@@ -736,6 +745,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
       path: resolve(process.cwd(), raw.DATABASE_PATH ?? './var/05_04_api.sqlite'),
     },
     garden: {
+      buildArtifactKeepCount: gardenBuildRetentionCount,
       worker: {
         autoStart: gardenWorkerAutoStart,
         debounceWindowMs: gardenWorkerDebounceWindowMs,

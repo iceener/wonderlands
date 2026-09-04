@@ -256,3 +256,13 @@ test('loadConfig accepts a zero sandbox run retention to disable sweeping', () =
     /SANDBOX_RUN_RETENTION_DAYS must be a non-negative integer/,
   )
 })
+
+test('loadConfig accepts a zero Garden build retention to disable sweeping', () => {
+  assert.equal(loadConfig({}).garden.buildArtifactKeepCount, 2)
+  assert.equal(loadConfig({ GARDEN_BUILD_RETENTION_COUNT: '0' }).garden.buildArtifactKeepCount, 0)
+  assert.equal(loadConfig({ GARDEN_BUILD_RETENTION_COUNT: '5' }).garden.buildArtifactKeepCount, 5)
+  assert.throws(
+    () => loadConfig({ GARDEN_BUILD_RETENTION_COUNT: '-1' }),
+    /GARDEN_BUILD_RETENTION_COUNT must be a non-negative integer/,
+  )
+})

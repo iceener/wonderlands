@@ -20,7 +20,8 @@
     "test:extended": "TEST_TIER=extended vitest run --config ./vitest.config.ts",
     "test:watch": "vitest --config ./vitest.config.ts",
     "typecheck": "tsc --noEmit",
-    "sandbox:prune-runs": "node --import tsx scripts/prune-sandbox-runs.ts"
+    "sandbox:prune-runs": "node --import tsx scripts/prune-sandbox-runs.ts",
+    "garden:prune-builds": "node --import tsx scripts/prune-garden-builds.ts"
   },
   "dependencies": {
     "@google/genai": "^2.12.0",

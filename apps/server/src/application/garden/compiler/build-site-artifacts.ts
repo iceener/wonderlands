@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, link, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type { DomainError } from '../../../shared/errors'
 import { err, ok, type Result } from '../../../shared/result'
@@ -35,10 +35,21 @@ const copyBuiltAsset = async (input: {
   asset: GardenBuiltAsset
   ensureDirectory: (outputRef: string) => Promise<void>
   outputRootRef: string
+  preferHardlinkFromRef?: string
 }): Promise<void> => {
   const outputRef = resolve(input.outputRootRef, input.asset.artifactPath)
 
   await input.ensureDirectory(outputRef)
+
+  if (input.preferHardlinkFromRef) {
+    try {
+      await link(input.preferHardlinkFromRef, outputRef)
+      return
+    } catch {
+      // Fall back to a full copy when the filesystem cannot hardlink.
+    }
+  }
+
   await copyFile(input.asset.sourceRef, outputRef)
 }
 
@@ -92,6 +103,7 @@ const writeGardenBuildOutput = async (input: {
         asset,
         ensureDirectory,
         outputRootRef: protectedRootRef,
+        preferHardlinkFromRef: resolve(publicRootRef, asset.artifactPath),
       })
     }
 

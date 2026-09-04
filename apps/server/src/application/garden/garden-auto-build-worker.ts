@@ -44,6 +44,7 @@ export const createGardenAutoBuildWorker = (input: {
     input.gardenService ??
     createGardenService({
       apiBasePath: input.config.api.basePath,
+      buildArtifactKeepCount: input.config.garden.buildArtifactKeepCount,
       createId: input.services.ids.create,
       db: input.db,
       fileStorageRoot: input.config.files.storage.root,

@@ -29,6 +29,11 @@ import {
   normalizeGardenRelativePath,
   resolveGardenSourceScope,
 } from './compiler/resolve-source-path'
+import {
+  DEFAULT_GARDEN_BUILD_ARTIFACT_KEEP_COUNT,
+  pruneGardenBuildArtifactsForSite,
+} from './garden-build-retention'
+import { toGardenBuildArtifactRoot } from './garden-build-storage'
 import type {
   CreateGardenSiteInput,
   RequestGardenBuildInput,
@@ -51,6 +56,7 @@ const gardenAdminRoles = new Set<TenantScope['role']>(['admin', 'owner'])
 
 export interface GardenServiceDependencies {
   apiBasePath: string
+  buildArtifactKeepCount?: number
   createId: <TPrefix extends string>(prefix: TPrefix) => `${TPrefix}_${string}`
   db: AppDatabase
   fileStorageRoot: string
@@ -152,12 +158,6 @@ const validateGardenSlug = (apiBasePath: string, slug: string): Result<string, D
   return ok(normalizedSlug)
 }
 
-const toArtifactBuildRoot = (
-  fileStorageRoot: string,
-  siteId: GardenSiteId,
-  buildId: GardenBuildId,
-): string => resolve(fileStorageRoot, '..', 'garden-sites', siteId, 'builds', buildId)
-
 const hashFileIfPresent = async (fileRef: string): Promise<string | null> => {
   try {
     return createHash('sha256')
@@ -170,6 +170,8 @@ const hashFileIfPresent = async (fileRef: string): Promise<string | null> => {
 
 export const createGardenService = (dependencies: GardenServiceDependencies): GardenService => {
   const { apiBasePath, createId, db, fileStorageRoot, now } = dependencies
+  const buildArtifactKeepCount =
+    dependencies.buildArtifactKeepCount ?? DEFAULT_GARDEN_BUILD_ARTIFACT_KEEP_COUNT
   const siteRepository = createGardenSiteRepository(db)
   const buildRepository = createGardenBuildRepository(db)
   const workspaceService = createWorkspaceService(db, {
@@ -397,6 +399,16 @@ export const createGardenService = (dependencies: GardenServiceDependencies): Ga
     })
   }
 
+  const pruneSiteArtifacts = async (siteId: GardenSiteId): Promise<void> => {
+    // Artifact retention must not fail a completed or failed build.
+    await pruneGardenBuildArtifactsForSite({
+      db,
+      fileStorageRoot,
+      keepCompletedCount: buildArtifactKeepCount,
+      siteId,
+    })
+  }
+
   const executeBuild = async (input: {
     requestedByAccountId: AccountId
     site: GardenSiteRecord
@@ -484,7 +496,7 @@ export const createGardenService = (dependencies: GardenServiceDependencies): Ga
       }
 
       const compiledOutput = await compileGardenBuildOutput({
-        outputRootRef: toArtifactBuildRoot(fileStorageRoot, input.site.id, buildId),
+        outputRootRef: toGardenBuildArtifactRoot(fileStorageRoot, input.site.id, buildId),
         sourceScopePath: input.site.sourceScopePath,
         vaultRootRef,
       })
@@ -529,6 +541,8 @@ export const createGardenService = (dependencies: GardenServiceDependencies): Ga
       return failBuild(
         `Unexpected Garden build failure: ${error instanceof Error ? error.message : 'Unknown Garden build failure'}`,
       )
+    } finally {
+      await pruneSiteArtifacts(input.site.id)
     }
   }
 

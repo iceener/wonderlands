@@ -11,6 +11,7 @@ const config = loadConfig()
 const db = createDatabaseClient(config)
 const gardenService = createGardenService({
   apiBasePath: config.api.basePath,
+  buildArtifactKeepCount: config.garden.buildArtifactKeepCount,
   createId: createPrefixedId,
   db,
   fileStorageRoot: config.files.storage.root,

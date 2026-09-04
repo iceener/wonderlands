@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { onTestFinished, test } from 'vitest'
@@ -420,6 +428,10 @@ Should stay private.
     true,
   )
   assert.equal(existsSync(join(written.value.protectedRootRef, 'public', 'logo.txt')), true)
+  assert.equal(
+    statSync(join(written.value.publicRootRef, 'public', 'logo.txt')).ino,
+    statSync(join(written.value.protectedRootRef, 'public', 'logo.txt')).ino,
+  )
   assert.equal(
     existsSync(join(written.value.protectedRootRef, '_pagefind', 'protected', 'pagefind.js')),
     true,

@@ -11,6 +11,7 @@ import { isReservedPublicPath } from '../../../shared/http-routing'
 export const toGardenService = (c: Context<AppEnv>) =>
   createGardenService({
     apiBasePath: c.get('config').api.basePath,
+    buildArtifactKeepCount: c.get('config').garden.buildArtifactKeepCount,
     createId: c.get('services').ids.create,
     db: c.get('db'),
     fileStorageRoot: c.get('config').files.storage.root,

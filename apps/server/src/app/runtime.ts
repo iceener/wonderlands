@@ -33,6 +33,7 @@ import {
   createGardenAutoBuildWorker,
   type GardenAutoBuildWorker,
 } from '../application/garden/garden-auto-build-worker'
+import { pruneStaleGardenBuildArtifacts } from '../application/garden/garden-build-retention'
 import {
   type AiImageGenerationService,
   createAiImageGenerationService,
@@ -498,6 +499,26 @@ export const initializeAppRuntime = async (runtime: AppRuntime): Promise<AppRunt
   if (recoveredGardenBuilds.value > 0) {
     runtime.services.logger.warn('Recovered interrupted Garden builds during startup', {
       recoveredBuildCount: recoveredGardenBuilds.value,
+    })
+  }
+
+  const prunedGardenBuilds = await pruneStaleGardenBuildArtifacts({
+    db: runtime.db,
+    fileStorageRoot: runtime.config.files.storage.root,
+    keepCompletedCount: runtime.config.garden.buildArtifactKeepCount,
+  })
+
+  if (!prunedGardenBuilds.ok) {
+    runtime.services.logger.warn('Failed to prune stale Garden build artifacts during startup', {
+      message: prunedGardenBuilds.error.message,
+    })
+  } else if (prunedGardenBuilds.value.removedBuildCount > 0) {
+    runtime.services.logger.info('Removed stale Garden build directories', {
+      reclaimedBytes: prunedGardenBuilds.value.reclaimedBytes,
+      removedBuildCount: prunedGardenBuilds.value.removedBuildCount,
+      removedSiteCount: prunedGardenBuilds.value.removedSiteCount,
+      retentionCount: runtime.config.garden.buildArtifactKeepCount,
+      scannedBuildCount: prunedGardenBuilds.value.scannedBuildCount,
     })
   }
 
